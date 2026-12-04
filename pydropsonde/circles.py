@@ -574,20 +574,23 @@ class Circle:
             "standard_name", "vertical_air_velocity_expressed_as_tendency_of_pressure"
         )
 
+        # error propagation of add_omega, assuming independent errors of div per level:
+        # omega_i = -sum_k div_k dp_k  =>  sigma_omega_i = sqrt(sum_k (sigma_div_k dp_k)^2)
+        # with the same layers as add_omega (dp = 0 at the lowest valid level)
+        valid = ~np.isnan(ds[div_error_name]) & ~np.isnan(ds.p_mean)
+        se_div_p = ds[div_error_name].where(valid, drop=True).sortby(alt_dim)
+        p_valid = ds.p_mean.where(valid, drop=True).sortby(alt_dim)
+        dp = xr.DataArray(
+            np.concatenate([[0.0], -np.diff(p_valid.values)])[: p_valid.size],
+            dims=alt_dim,
+            coords={alt_dim: p_valid[alt_dim]},
+        )
+        omega_std_error = np.sqrt(((se_div_p * dp) ** 2).cumsum(dim=alt_dim))
         ds = ds.assign(
             {
                 "omega_std_error": (
                     ds[div_error_name].dims,
-                    (
-                        np.sqrt((se_div_nona**2).cumsum(dim=alt_dim))
-                        * (
-                            -ds.p_mean.sel({alt_dim: se_div_nona[alt_dim]}).diff(
-                                dim=alt_dim
-                            )
-                        )
-                    )
-                    .broadcast_like(ds[div_error_name])
-                    .values,
+                    omega_std_error.broadcast_like(ds[div_error_name]).values,
                     dict(
                         standard_name=f"{omega_std_name} standard_error",
                         units=ds["omega"].attrs.get("units", "Pa s-1"),
