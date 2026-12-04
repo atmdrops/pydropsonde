@@ -551,16 +551,16 @@ class Circle:
         ds = hx.add_ancillary_var(ds, "vor", "vor_std_error")
         se_div_nona = ds[div_error_name].dropna(dim=alt_dim)
         wvel_std_name = ds["wvel"].attrs.get("standard_name", "upward_air_velocity")
+        # error propagation of add_wvel, assuming independent errors of div per level
+        se_div, density, dz = self._density_and_layer_thickness(ds, div_error_name)
+        wvel_std_error = (
+            np.sqrt(((density * se_div * dz) ** 2).cumsum(dim=alt_dim)) / density
+        )
         ds = ds.assign(
             {
                 "wvel_std_error": (
                     ds[div_error_name].dims,
-                    (
-                        np.sqrt((se_div_nona**2).cumsum(dim=alt_dim))
-                        * se_div_nona[alt_dim].diff(dim=alt_dim)
-                    )
-                    .broadcast_like(ds[div_error_name])
-                    .values,
+                    wvel_std_error.broadcast_like(ds[div_error_name]).values,
                     dict(
                         standard_name=f"{wvel_std_name} standard_error",
                         units=ds["wvel"].attrs.get("units", "m s-1"),
@@ -703,7 +703,7 @@ class Circle:
         """
         Calculate and add the divergence to the circle dataset.
 
-        This method computes the area-averaged horizontal mass divergence.
+        This method computes the area-averaged horizontal divergence of the wind.
         The result is added to the dataset.
 
         Returns:
@@ -713,7 +713,7 @@ class Circle:
         D = ds.u_dudx + ds.v_dvdy
         D_attrs = {
             "standard_name": "divergence_of_wind",
-            "long_name": "Area-averaged horizontal mass divergence",
+            "long_name": "Area-averaged horizontal divergence of wind",
             "units": "s-1",
         }
         self.circle_ds = ds.assign(div=(ds.u_dudx.dims, D.values, D_attrs))
@@ -771,33 +771,62 @@ class Circle:
         )
         return self
 
+    def _density_and_layer_thickness(self, ds, var):
+        """
+        Prepare a profile for a density-weighted vertical integration from the surface.
+
+        Keeps the levels where `var` and the circle-mean density are both valid,
+        sorted by altitude. The density is computed from the circle means
+        p_mean, ta_mean and q_mean. The layer thickness of each level is the distance
+        to the next lower valid level (to 0 m for the lowest level).
+
+        Returns:
+            tuple: (var, density, layer thickness) on the valid levels
+        """
+        alt_dim = self.alt_dim
+        density = hp.density_from_q(ds.p_mean, ds.ta_mean, ds.q_mean)
+        valid = ~np.isnan(ds[var]) & ~np.isnan(density)
+        var_valid = ds[var].where(valid, drop=True).sortby(alt_dim)
+        density = density.where(valid, drop=True).sortby(alt_dim)
+        zero_alt = xr.DataArray(data=[0], dims=alt_dim, coords={alt_dim: [0]})
+        height = xr.concat([zero_alt, var_valid[alt_dim]], dim=alt_dim)
+        dz = xr.DataArray(
+            height.diff(dim=alt_dim).values,
+            dims=alt_dim,
+            coords={alt_dim: var_valid[alt_dim]},
+        )
+        return var_valid, density, dz
+
     def add_wvel(self):
         """
-        Calculate vertical velocity as
-        - int diff dz
+        Calculate the area-averaged vertical velocity from mass continuity as
 
-        This calculates the vertical velocity from omega
+            w(z) = - 1/rho(z) * int_0^z rho D dz'
+
+        with the circle-mean density rho (from p_mean, ta_mean and q_mean)
+        and the divergence D, assuming w = 0 at 0 m.
 
         Returns:
             self: circle object with updated circle_ds
         """
         ds = self.circle_ds
         alt_dim = self.alt_dim
-        div = ds.div.where(~np.isnan(ds.div), drop=True).sortby(alt_dim)
-        zero_vel = xr.DataArray(data=[0], dims=alt_dim, coords={alt_dim: [0]})
-        if div.sizes["altitude"] > 0:
-            height = xr.concat([zero_vel, div[alt_dim]], dim=alt_dim)
-            height_diff = height.diff(dim=alt_dim)
-            del_w = -div * height_diff.values
-            w_vel = del_w.cumsum(dim=alt_dim)
+        div, density, dz = self._density_and_layer_thickness(ds, "div")
+        if div.sizes[alt_dim] > 0:
+            mass_flux = (-density * div * dz).cumsum(dim=alt_dim)
+            w_vel = mass_flux / density
         else:
             w_vel = xr.DataArray(data=[np.nan], dims=alt_dim, coords={alt_dim: [0]})
         wvel_attrs = {
             "standard_name": "upward_air_velocity",
             "long_name": "Area-averaged atmospheric vertical velocity",
             "units": "m s-1",
+            "description": (
+                "w(z) = -1/rho(z) * integral of rho*div from 0 m to z (mass continuity), "
+                "with rho the moist air density from p_mean, ta_mean and q_mean"
+            ),
         }
         self.circle_ds = ds.assign(
-            dict(wvel=(ds.omega.dims, w_vel.broadcast_like(ds.div).values, wvel_attrs))
+            dict(wvel=(ds.div.dims, w_vel.broadcast_like(ds.div).values, wvel_attrs))
         )
         return self
