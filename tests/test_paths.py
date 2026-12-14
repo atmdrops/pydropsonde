@@ -1,68 +1,45 @@
-from pydropsonde.helper import paths
 import os
 import pytest
-import numpy as np
-import configparser
-
-main_data_directory = "./example_data"
-platform_id = "HALO"
-flightdate = "empty_afile"
-flightdate2 = "HALO-20240831a"
-path_structure = "{platform}/Level_0/{flight_id}"
-platform_path_structure = "{platform}/Level_0"
-config = configparser.ConfigParser()
-
-l1_path = os.path.join(main_data_directory, platform_id, "Level_1", flightdate)
-
-quicklooks_path = os.path.join(
-    main_data_directory, platform_id, "Quicklooks", flightdate
-)
+import yaml
+import pydropsonde.raw_reader.get_raw_data_from_instance as rr
+import pydropsonde.raw_reader.get_mw41_raw_info as radioinfo
+import pydropsonde.raw_reader.get_dropsonde_raw_info as dropinfo
 
 
-@pytest.fixture
-def flight():
-    flight = paths.Flight(
-        main_data_directory,
-        flightdate,
-        platform_id,
-        path_structure=path_structure,
-        config=config,
-    )
-    return flight
+config_path = "../pydropsonde/example_data/example_config.yml"
+with open(config_path, "r") as f:
+    config = yaml.safe_load(f)
+
+halo_config = config.copy()
+halo_config["paths"]["platforms"] = "HALO"
+rs_config = {
+    "paths":
+    {
+        "base": "../pydropsonde/example_data/",
+        "platforms": "RS",
+        "path_to_l0_files": "{platform}/Level_0/"
+    }
+}
+
+def test_get_instance_ids():
+    all_instances = ['HALO-20240831a',
+                    'duplicate_sonde_id',
+                    'HALO-20240818a',
+                    'HALO-20240811a',
+                    'empty_afile',
+                    'same_gpsalt',
+                    '20200210',
+                    '20200117']
+    instance_ids_halo = rr.get_instance_ids("HALO", config)
+
+    instance_ids_p3 = rr.get_l0_paths("P3", config)
+    instance_ids_rs = rr.get_l0_paths("RS", rs_config)
+    for instance in all_instances[:-2]:
+        assert instance in instance_ids_halo
+    for instance in all_instances[-2:]:
+        assert instance in instance_ids_p3
+    assert "test.wmx" in instance_ids_rs
+    assert '20200210' not in instance_ids_halo
+    assert '20200117' not in instance_ids_halo
 
 
-@pytest.fixture
-def platform():
-    platform = paths.Platform(
-        main_data_directory, platform_id, path_structure=platform_path_structure
-    )
-    return platform
-
-
-def test_get_flight_ids(platform):
-    flight_ids = platform.get_flight_ids()
-    assert flightdate in flight_ids
-    assert flightdate2 in flight_ids
-
-
-def test_l1_path(flight):
-    assert flight.l1_dir == l1_path
-
-
-def test_quicklooks_path(flight):
-    assert flight.quicklooks_path() == quicklooks_path
-
-
-def test_raw_reader():
-    flight = paths.Flight(
-        data_directory="example_data",
-        flight_id="20200210",
-        platform_id="P3",
-        config=config,
-        path_structure="{platform}/Level_0/{flight_id}",
-    )
-    sonde = flight.populate_sonde_instances(config=config)[0]
-    assert sonde.serial_id == "192620526"
-    assert sonde.launch_time == np.datetime64("2020-02-10T06:24:12.000000")
-    assert sonde.sonde_rev == "A2"
-    assert sonde.launch_detect
