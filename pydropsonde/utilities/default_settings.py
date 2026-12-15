@@ -8,27 +8,176 @@ l2_filename_template = "{platform}_{instance_id}_{id}_Level_2.nc"
 l3_filename = "Level_3.nc"
 l4_filename = "Level_4.nc"
 
+dropsonde_vars = {
+    "u_wind": {
+        "rename_to": "u",
+        "attributes": {
+            "standard_name": "eastward_wind",
+            "long_name": "u component of winds",
+            "units": "m s-1",
+        },
+    },
+    "v_wind": {
+        "rename_to": "v",
+        "attributes": {
+            "standard_name": "northward_wind",
+            "long_name": "v component of winds",
+            "units": "m s-1",
+        },
+    },
+    "w_wind": {
+        "rename_to": "w",
+        "attributes": {
+            "standard_name": "upward_air_velocity",
+            "long_name": "atmospheric vertical velocity",
+            "units": "m s-1",
+        },
+    },
+    "tdry": {
+        "rename_to": "ta",
+        "SIcalc": lambda x: x + 273.15,
+        "attributes": {
+            "standard_name": "air_temperature",
+            "long_name": "air temperature",
+            "units": "K",
+        },
+    },
+    "pres": {
+        "rename_to": "p",
+        "SIcalc": lambda x: x * 100,
+        "attributes": {
+            "standard_name": "air_pressure",
+            "long_name": "atmospheric pressure",
+            "units": "Pa",
+        },
+    },
+    "rh": {
+        "SIcalc": lambda x: x / 100,
+        "attributes": {
+            "standard_name": "relative_humidity",
+            "long_name": "relative humidity",
+            "units": "1",
+        },
+    },
+    "lat": {
+        "attributes": {
+            "standard_name": "latitude",
+            "long_name": "latitude",
+            "units": "degrees_north",
+            "axis": "Y",
+        },
+    },
+    "lon": {
+        "attributes": {
+            "standard_name": "longitude",
+            "long_name": "longitude",
+            "units": "degrees_east",
+            "axis": "X",
+        },
+    },
+    "time": {
+        "attributes": {
+            "standard_name": "time",
+            "long_name": "time of recorded measurement",
+            "axis": "T",
+            "time_zone": "UTC",
+        },
+    },
+    "gpsalt": {
+        "attributes": {
+            "standard_name": "altitude",
+            "long_name": "gps reported altitude above MSL",
+            "units": "m",
+            "axis": "Z",
+            "positive": "up",
+        },
+    },
+    "alt": {
+        "attributes": {
+            "standard_name": "altitude",
+            "long_name": "altitude above MSL",
+            "units": "m",
+            "axis": "Z",
+            "positive": "up",
+        },
+    },
+}
+
+
+
 radiosonde_vars = {
-    "RadioRxTimePk": "RadioRxTimePk",
-    "SoundingIdPk":"SoundingIdPk",
-    "DataSrvTime" : "DataSrvTime" ,
-    'PtuStatus': "PtuStatus",
-    "WindInterpolated": "WindInterpolated",
-    "Pressure": "p",
-    'Temperature': "ta",
-    "Humidity": "rh",
-    "WindDir": "wdir",
-    "WindSpeed": "wspd",
-    "WindNorth": "v",
-    "WindEast": "u",
-    "Height": "altitude",
-    'Latitude': "lat",
-    "Longitude": "lon",
-    "North":"north",
-     "East":"east",
-     "Up": "up",
-     "Altitude":"station_altitude",
-     "Dropping":"drop",
+    "RadioRxTimePk":{},
+    "SoundingIdPk":{},
+    "DataSrvTime" : {} ,
+    'PtuStatus': {},
+    "WindInterpolated": {},
+    "Pressure": {
+        "rename_to": "p",
+        "SIcalc": lambda x: x*100,
+        "attributes": {
+            "standard_name": "air_pressure",
+            "long_name": "atmospheric pressure",
+            "units": "Pa",
+        },
+    },
+    'Temperature': {
+        "rename_to": "ta",
+        "attributes": {
+            "standard_name": "air_temperature",
+            "long_name": "air temperature",
+            "units": "K",
+        },
+    },
+    "Humidity": {
+            "rename_to":"rh",
+            "SIcalc": lambda x: x/100,
+            "attributes": {
+                "standard_name": "relative_humidity",
+                "long_name": "relative humidity",
+                "units": "1",
+            },
+    },
+    "WindDir": {"rename_to":"wdir"},
+    "WindSpeed": {"rename_to":"wspd"},
+    "WindNorth": {
+        "rename_to": "v",
+        "attributes": {
+            "standard_name": "northward_wind",
+            "long_name": "v component of winds",
+            "units": "m s-1",
+        },
+    },
+    "WindEast": {
+        "rename_to": "u",
+        "attributes": {
+            "standard_name": "eastward_wind",
+            "long_name": "u component of winds",
+            "units": "m s-1",
+        },
+    },
+    "Height": {"rename_to":"alt"},
+    'Latitude': {
+        "rename_to": "lat",
+        "attributes": {
+            "standard_name": "latitude",
+            "long_name": "latitude",
+            "units": "degrees_north",
+            "axis": "Y",
+        },
+    },
+    "Longitude": {"rename_to": "lon",
+            "attributes": {
+                "standard_name": "longitude",
+                "long_name": "longitude",
+                "units": "degrees_east",
+                "axis": "X",
+            },
+    },
+    "North":{"rename_to":"north"},
+     "East":{"rename_to":"east"},
+     "Up": {"rename_to":"up"},
+     "Altitude":{"rename_to":"station_altitude"},
+     "Dropping":{"rename_to":"drop"},
 }
 
 radiosonde_meta = ["Frequency",
