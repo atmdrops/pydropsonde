@@ -32,6 +32,19 @@ def get_l0_paths(config):
     return l0_paths
 
 
+def l1_cleanup(ds, config_key, config, default_dict):
+    rename_dict = config.get(config_key, default_dict)
+    for key, item in rename_dict.items():
+        try:
+            ds = ds.assign(
+                {item.get("rename_to", key): (ds[key].dims, item.get("SIcalc", lambda x: x)(ds[key].values), item.get("attributes", {}))}
+            )
+            if item.get("rename_to", key) != key:
+                ds = ds.drop_vars(key)
+        except KeyError:
+            continue
+    return ds
+
 def get_dropsonde_l1(config):
     l0paths = get_l0_paths(config)
     adfiles = dropinfo.get_dropsonde_adfiles_from_l0(l0paths)
