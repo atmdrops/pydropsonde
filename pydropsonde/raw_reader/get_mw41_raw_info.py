@@ -14,7 +14,7 @@ from pydropsonde.utilities.rawreader import read_xml, decompress
 def get_sounding_metadata(file, config):
     itemlist = read_xml(file, False)
     sounding_meta_dict = {}
-    keys = config.get("radiosonde", {}).get("radiosonde_meta", default.radiosonde_meta)
+    keys = config.get("radiosonde_meta", default.radiosonde_meta)
 
     for i, item in enumerate(itemlist):
         assert i == 0, (
@@ -48,7 +48,7 @@ def get_sounding_profile(file, config):
         sounding profile
     """
     itemlist = read_xml(file)
-    keys = config.get("radiosonde", {}).get("radiosonde_vars", default.radiosonde_vars.keys())
+    keys = config.get("radiosonde_vars", default.radiosonde_vars.keys())
     sounding_dict = {}
     try:
         for i, item in enumerate(itemlist):
@@ -60,7 +60,7 @@ def get_sounding_profile(file, config):
         warnings.warn(f"Key {var} not found.")
     pd_snd = pd.DataFrame.from_dict(sounding_dict, orient="index")
     types = {c: float for c in pd_snd.columns}
-    types.update(config.get("radiosondes", {}).get("radiosonde_types", default.radiosonde_types))
+    types.update(config.get("radiosonde_types", default.radiosonde_types))
     pd_snd = pd_snd.astype(types)
 
     # Set missing values to NaN
@@ -100,7 +100,7 @@ def check_availability(decomp_files, file, return_name=False):
         return avail
 
 def add_units(ds, config):
-    units = config.get("radiosonde", {}).get("radiosonde_units", default.radiosonde_units)
+    units = config.get("radiosonde_units", default.radiosonde_units)
     for key, value in units.items():
         ds = ds.assign(
             {key : (ds[key].dims, ds[key].values, {"units":value})}
