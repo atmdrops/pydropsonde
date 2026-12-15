@@ -110,13 +110,13 @@ def add_units(ds, config):
 def get_time(radiotime, begin_time_dt, launch_time):
     return begin_time_dt + datetime.timedelta(seconds=float(radiotime) - float(launch_time))
 
-def l1_cleanup(ds, dropval):
+def l1_mw_cleanup(ds, dropval):
     assert len(np.unique(ds.SoundingIdPk)) == 1
     sonde_id =ds.SoundingIdPk[0]
     return (ds.swap_dims({"index":"time"})
+            .dropna(dim="time", subset=["Dropping"])
+            .assign(sonde_id=sonde_id +"_" + str(dropval))
             .drop_vars(["index", "RadioRxTimePk", "SoundingIdPk"])
-            .dropna(dim="time", subset=["drop"])
-            .assign(sonde_id=sonde_id +"_" + str(dropval), drop=dropval)
     )
 
 
@@ -157,17 +157,14 @@ def open_mw41(path, config):
         )
     )
     
-    dssound = dssound.assign_attrs(sounding_meta_dict).rename(
-        config.get("radiosonde", {}).get("radiosonde_vars", default.radiosonde_vars)
-    )
-    return dssound.where(dssound["drop"]==0, drop=True).pipe(l1_cleanup, 0), dssound.where(dssound["drop"]==1, drop=True).pipe(l1_cleanup, 1)
+    return dssound.where(dssound["Dropping"]==0, drop=True).pipe(l1_mw_cleanup, 0), dssound.where(dssound["Dropping"]==1, drop=True).pipe(l1_mw_cleanup, 1)
 
 
-def get_wmx_files_from_path(l0paths, config):
+def get_mwx_files_from_path(l0paths):
     files = []
     for l0path in l0paths:
         files.extend([
                 Path(fname)
-                for fname in glob.glob(os.path.join(l0path, "*.wmx"))
+                for fname in glob.glob(os.path.join(l0path, "*.mwx"))
                   ])
     return files

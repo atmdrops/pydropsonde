@@ -10,7 +10,7 @@ import yaml
 import warnings
 import pydropsonde.utilities.default_settings as default
 import pydropsonde.raw_reader.get_dropsonde_raw_info as dropinfo
-import pydropsonde.raw_reader.get_mw41_raw_info as wmxinfo
+import pydropsonde.raw_reader.get_mw41_raw_info as mwxinfo
 
 def get_instance_ids(platform, config):
     instance_path = config["paths"]["base"] / Path(config["paths"].get("path_to_instance_ids", default.path_to_instance_ids).format(platform=platform))
@@ -59,15 +59,15 @@ def get_dropsonde_l1(config):
                     vaisala_serial_id = ds.attrs.get("SondeId", 
                                                      ds.attrs["SoundingDescription"].split(" ")[1])
                 )
-            l1data.append(ds)
+            l1data.append(ds.pipe(l1_cleanup, "dropsonde_vars", config, default.dropsonde_vars))
         return l1data
 
 def get_mw41_l1(config):
     l0paths = get_l0_paths(config)
-    wmxfiles= wmxinfo.get_wmx_files_from_path(l0paths, config)
+    mwxfiles= mwxinfo.get_mwx_files_from_path(l0paths)
     l1data = []
-    for wmxfile in wmxfiles:
-        dsup, dsdown = wmxinfo.open_mw41(wmxfile, config)
-        l1data.append(dsup)
-        l1data.append(dsdown)
+    for mwxfile in mwxfiles:
+        dsup, dsdown = mwxinfo.open_mw41(mwxfile, config)
+        l1data.append(dsup.pipe(l1_cleanup, "radiosonde_vars", config, default.radiosonde_vars))
+        l1data.append(dsdown.pipe(l1_cleanup, "radiosonde_vars", config, default.radiosonde_vars))
     return l1data
