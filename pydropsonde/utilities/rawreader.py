@@ -1,4 +1,3 @@
-
 import logging
 import os
 import glob
@@ -8,6 +7,7 @@ from xml.dom import minidom
 
 import zipfile
 from pydropsonde.old.helper.rawreader import find_string_in_afile
+
 module_logger = logging.getLogger("pydropsonde.helper.rawreader")
 
 
@@ -18,7 +18,6 @@ def read_xml(filename, return_handle=False):
         return itemlist, xmldoc
     else:
         return itemlist
-
 
 
 def find_string_in_file(
@@ -50,6 +49,7 @@ def find_string_in_file(
             module_logger.warning(f"Could not decode {search_phrase} in {a_file}")
             return None
         return res.split(end_char)
+
 
 def decompress(file, tmp_folder):
     """

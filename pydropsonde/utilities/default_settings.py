@@ -1,8 +1,7 @@
-
 platforms = "HALO"
 path_to_instance_ids = "{platform}/Level_0"
 path_to_l0_files = "{platform}/Level_0/{instance_id}"
-
+path_to_l1_files = "{platform}/Level_1/{instance_id}"
 l2_filename_template = "{platform}_{instance_id}_{id}_Level_2.nc"
 
 l3_filename = "Level_3.nc"
@@ -104,23 +103,22 @@ dropsonde_vars = {
 }
 
 
-
 radiosonde_vars = {
-    "RadioRxTimePk":{},
-    "SoundingIdPk":{},
-    "DataSrvTime" : {} ,
-    'PtuStatus': {},
+    "RadioRxTimePk": {},
+    "SoundingIdPk": {},
+    "DataSrvTime": {},
+    "PtuStatus": {},
     "WindInterpolated": {},
     "Pressure": {
         "rename_to": "p",
-        "SIcalc": lambda x: x*100,
+        "SIcalc": lambda x: x * 100,
         "attributes": {
             "standard_name": "air_pressure",
             "long_name": "atmospheric pressure",
             "units": "Pa",
         },
     },
-    'Temperature': {
+    "Temperature": {
         "rename_to": "ta",
         "attributes": {
             "standard_name": "air_temperature",
@@ -129,16 +127,16 @@ radiosonde_vars = {
         },
     },
     "Humidity": {
-            "rename_to":"rh",
-            "SIcalc": lambda x: x/100,
-            "attributes": {
-                "standard_name": "relative_humidity",
-                "long_name": "relative humidity",
-                "units": "1",
-            },
+        "rename_to": "rh",
+        "SIcalc": lambda x: x / 100,
+        "attributes": {
+            "standard_name": "relative_humidity",
+            "long_name": "relative humidity",
+            "units": "1",
+        },
     },
-    "WindDir": {"rename_to":"wdir"},
-    "WindSpeed": {"rename_to":"wspd"},
+    "WindDir": {"rename_to": "wdir"},
+    "WindSpeed": {"rename_to": "wspd"},
     "WindNorth": {
         "rename_to": "v",
         "attributes": {
@@ -155,8 +153,18 @@ radiosonde_vars = {
             "units": "m s-1",
         },
     },
-    "Height": {"rename_to":"alt"},
-    'Latitude': {
+    "Height": {
+        "rename_to": "alt",
+        "attributes": {
+            "standard_name": "altitude",
+            "long_name": "altitude above MSL",
+            "units": "m",
+            "axis": "Z",
+            "positive": "up",
+        },
+    },
+    "GeometricHeight": {},
+    "Latitude": {
         "rename_to": "lat",
         "attributes": {
             "standard_name": "latitude",
@@ -165,36 +173,60 @@ radiosonde_vars = {
             "axis": "Y",
         },
     },
-    "Longitude": {"rename_to": "lon",
-            "attributes": {
-                "standard_name": "longitude",
-                "long_name": "longitude",
-                "units": "degrees_east",
-                "axis": "X",
-            },
+    "Longitude": {
+        "rename_to": "lon",
+        "attributes": {
+            "standard_name": "longitude",
+            "long_name": "longitude",
+            "units": "degrees_east",
+            "axis": "X",
+        },
     },
-    "North":{"rename_to":"north"},
-     "East":{"rename_to":"east"},
-     "Up": {"rename_to":"up"},
-     "Altitude":{"rename_to":"station_altitude"},
-     "Dropping":{"rename_to":"drop"},
+    "Altitude": {},
+    "North": {"rename_to": "north"},
+    "East": {"rename_to": "east"},
+    "Up": {"rename_to": "up"},
+    "corr_alt": {
+        "rename_to": "gpsalt",
+        "attributes": {
+            "standard_name": "altitude",
+            "long_name": "gps reported altitude above MSL",
+            "units": "m",
+            "axis": "Z",
+            "positive": "up",
+        },
+    },
+    "Dropping": {},
 }
 
-radiosonde_meta = ["Frequency",
-    "SerialNbr",'SondeTypeName']
+radiosonde_meta = ["Frequency", "SerialNbr", "SondeTypeName"]
 
 radiosonde_types = {
     "SoundingIdPk": str,
-    "DataSrvTime":str,
-    "PtuStatus":int,
-    "WindInterpolated":bool,
-    "Dropping":int,
+    "DataSrvTime": str,
+    "PtuStatus": int,
+    "WindInterpolated": bool,
+    "Dropping": int,
 }
 
-radiosonde_units = {
-    "Temperature" : "K",
-    'Pressure': "hPa",
-    "Humidity": "%",
-    "WindSpeed": "m/s",
-    "WindDir": "degrees",
-}
+qc_variables = ["u", "v", "ta", "p", "rh"]
+
+sparsity = dict(
+    variable_dict={"u": 4, "v": 4, "rh": 2, "ta": 2, "p": 2},
+    timestep_frequency=4,
+    sparsity_threshold=0.2,
+)
+extent = dict(
+    minimum=8000,
+)
+
+interpolation = dict(
+    interpolation_type="linear",
+    altdim="gpsalt",
+    time_dimension="time",
+    interp_start=-5,
+    interp_stop=25600,
+    interp_step=10,
+    max_gap_fill=50,
+    p_log=True,
+)
