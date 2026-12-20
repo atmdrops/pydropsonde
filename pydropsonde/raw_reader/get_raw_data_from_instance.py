@@ -65,39 +65,90 @@ def l1_cleanup(ds, config_key, config, default_dict):
             continue
     return ds
 
+
 def get_dropsonde_l1(config):
     l0paths = get_l0_paths(config)
     adfiles = dropinfo.get_dropsonde_adfiles_from_l0(l0paths)
     l1data = []
-    for (afile, dfile) in adfiles:
-        postaspenfile = dropinfo.run_aspen(dfile=dfile, is_minisonde=(dropinfo.get_sonde_rev_from_afile == "N1"))
+    for afile, dfile in adfiles:
+        postaspenfile = dropinfo.run_aspen(
+            dfile=dfile, is_minisonde=(dropinfo.get_sonde_rev_from_afile == "N1")
+        )
         try:
             ds = xr.open_dataset(postaspenfile)
         except ValueError:
             warning.warn(f"No valid L1 file: {postaspenfile}")
         except OSError:
             warnings.warn(
-                                f"Empty l1 file. This might be fixed using the ASPEN software manually for {dfile}"
-                            )
+                f"Empty l1 file. This might be fixed using the ASPEN software manually for {dfile}"
+            )
         else:
             alt, lat, lon = dropinfo.get_spatial_coordinates_at_launch_from_afile(afile)
             ds.attrs["launch_detect"] = dropinfo.check_launch_detect_in_afile(afile)
             ds.attrs["dfilename"] = str(dfile)
             ds = ds.assign(
-                    launch_altitude = alt,
-                    launch_lat = lat,
-                    launch_lon = lon,
-                    launch_time = dropinfo.get_launch_time_from_afile(afile),
-                    sonde_id = dropinfo.sonde_hash(dfile),
-                    vaisala_serial_id = ds.attrs.get("SondeId", 
-                                                     ds.attrs["SoundingDescription"].split(" ")[1])
-                )
-            l1data.append(ds.pipe(l1_cleanup, "dropsonde_vars", config, default.dropsonde_vars))
+                launch_altitude=(
+                    [],
+                    alt,
+                    {"units": "m", "long_name": "aircraft altitude at launch"},
+                ),
+                vaisala_serial_id=(
+                    [],
+                    ds.attrs.get(
+                        "SondeId", ds.attrs["SoundingDescription"].split(" ")[1]
+                    ),
+                    {"long_name": "Vaisala serial number of the sonde"},
+                ),
+                launch_lat=(
+                    [],
+                    lat,
+                    {
+                        "units": "degrees_north",
+                        "long_name": "aircraft latitude at launch",
+                        "standard_name": "deployment_latitude",
+                    },
+                ),
+                launch_lon=(
+                    [],
+                    lon,
+                    {
+                        "units": "degrees_east",
+                        "long_name": "aircraft longitude at launch",
+                        "standard_name": "deployment_longitude",
+                    },
+                ),
+                launch_time=(
+                    [],
+                    dropinfo.get_launch_time_from_afile(afile),
+                    {"long_name": "dropsonde launch time", "time_zone": "UTC"},
+                ),
+                sonde_id=(
+                    [],
+                    dropinfo.sonde_hash(dfile),
+                    {
+                        "descripion": "unique sonde ID",
+                        "long_name": "sonde identifier",
+                        "cf_role": "profile_id",
+                    },
+                ),
+                drop=(
+                    [],
+                    2,
+                    {
+                        "long_name": "drop indicator",
+                        "description": "0 : up, 1 : down, 2: dropsonde",
+                    },
+                ),
+            )
+            l1data.append(
+                ds.pipe(l1_cleanup, "dropsonde_vars", config, default.dropsonde_vars)
+            )
         return l1data
+
 
 def get_mw41_l1(config):
     l0paths = get_l0_paths(config)
-    mwxfiles= mwxinfo.get_mwx_files_from_path(l0paths)
+    mwxfiles = mwxinfo.get_mwx_files_from_path(l0paths)
     l1data = []
     for mwxfile in mwxfiles:
         filename = mwxfile.stem
