@@ -53,14 +53,15 @@ def get_sounding_profile(file, config):
     itemlist = read_xml(file)
     keys = config.get("radiosonde_vars", default.radiosonde_vars.keys())
     sounding_dict = {}
-    try:
-        for i, item in enumerate(itemlist):
-            level_dict = {}
-            for var in keys:
+    for i, item in enumerate(itemlist):
+        level_dict = {}
+        for var in keys:
+            try:
                 level_dict[var] = item.attributes[var].value
+            except KeyError:
+                if var != "corr_alt":
+                    warnings.warn(f"Key {var} not found.")
             sounding_dict[i] = level_dict
-    except KeyError:
-        warnings.warn(f"Key {var} not found.")
     pd_snd = pd.DataFrame.from_dict(sounding_dict, orient="index")
     types = {c: float for c in pd_snd.columns}
     types.update(config.get("radiosonde_types", default.radiosonde_types))
