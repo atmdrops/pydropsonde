@@ -1,5 +1,4 @@
-
-#%%
+# %%
 from logging import warning
 from webbrowser import get
 
@@ -13,13 +12,18 @@ import pydropsonde.raw_reader.get_dropsonde_raw_info as dropinfo
 import pydropsonde.raw_reader.get_mw41_raw_info as mwxinfo
 
 def get_instance_ids(platform, config):
-    instance_path = config["paths"]["base"] / Path(config["paths"].get("path_to_instance_ids", default.path_to_instance_ids).format(platform=platform))
+    instance_path = config["paths"]["base"] / Path(
+        config["paths"]
+        .get("path_to_instance_ids", default.path_to_instance_ids)
+        .format(platform=platform)
+    )
     instances = [d.name for d in instance_path.iterdir() if d.is_dir()]
+
     if len(instances) > 0:
         return instances
     else:
         return [""]
-        
+
 
 def get_l0_paths(config):
     base = Path(config["paths"]["base"])
@@ -28,7 +32,15 @@ def get_l0_paths(config):
     l0_paths = []
     for platform in platforms:
         instance_ids = get_instance_ids(platform, config)
-        l0_paths.extend([base / Path(l0_path_template.format(platform=platform, instance_id=instance_id)) for instance_id in instance_ids])
+        l0_paths.extend(
+            [
+                base
+                / Path(
+                    l0_path_template.format(platform=platform, instance_id=instance_id)
+                )
+                for instance_id in instance_ids
+            ]
+        )
     return l0_paths
 
 
@@ -37,7 +49,13 @@ def l1_cleanup(ds, config_key, config, default_dict):
     for key, item in rename_dict.items():
         try:
             ds = ds.assign(
-                {item.get("rename_to", key): (ds[key].dims, item.get("SIcalc", lambda x: x)(ds[key].values), item.get("attributes", {}))}
+                {
+                    item.get("rename_to", key): (
+                        ds[key].dims,
+                        item.get("SIcalc", lambda x: x)(ds[key].values),
+                        item.get("attributes", {}),
+                    )
+                }
             )
             if item.get("rename_to", key) != key:
                 ds = ds.drop_vars(key)

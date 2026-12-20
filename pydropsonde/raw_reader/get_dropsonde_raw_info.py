@@ -10,7 +10,9 @@ from typing import List, Optional
 import logging
 import subprocess
 from pydropsonde.utilities.rawreader import find_string_in_file
+
 module_logger = logging.getLogger("pydropsonde.helper.rawreader")
+
 
 def check_launch_detect_in_afile(a_file: Optional[str]) -> Optional[bool]:
     """Returns bool value of launch detect for a given A-file
@@ -36,14 +38,14 @@ def check_launch_detect_in_afile(a_file: Optional[str]) -> Optional[bool]:
         return None
     return bool(int(line[0]))
 
+
 def get_sonde_rev_from_afile(a_file: str | None) -> Optional[str]:
     search_phrase = "Sonde ID/Type/Rev/Built/Sensors:"
-    line = find_string_in_file(
-        a_file, search_phrase, end_char=",", number_of_records=3
-    )
+    line = find_string_in_file(a_file, search_phrase, end_char=",", number_of_records=3)
     if not line:
         return None
     return line[2].lstrip()
+
 
 def get_launch_time_from_afile(a_file: str | None) -> np.datetime64:
     """Returns launch time for a given A-file
@@ -139,6 +141,7 @@ def get_spatial_coordinates_at_launch_from_afile(a_file: str | None) -> List[flo
     else:
         return [np.nan, np.nan, np.nan]
 
+
 def get_all_dfiles(l0_dir: str) -> List[str]:
     """Returns a list of paths to all D-files for the given directory
     and also sets it as attribute named 'dfiles_list'
@@ -148,7 +151,8 @@ def get_all_dfiles(l0_dir: str) -> List[str]:
         for fname in glob.glob(os.path.join(l0_dir, "D*"))
         if re.match(r"^(?:.*/)?D(?:[0-9]{8}_)?[0-9]{6}\.[1-8]$", fname)
     ]
-    
+
+
 def get_dropsonde_adfiles_from_l0(l0paths):
     files = []
     for l0path in l0paths:
@@ -157,14 +161,17 @@ def get_dropsonde_adfiles_from_l0(l0paths):
             if Path(a_file := dfile.parent / dfile.name.replace("D", "A")).is_file():
                 files.append((a_file, dfile))
             else:
-                warnings.warn(f"No a-file for {dfile}, there is no launch detect or time information")
+                warnings.warn(
+                    f"No a-file for {dfile}, there is no launch detect or time information"
+                )
                 files.append((None, dfile))
-        
+
     return files
 
-def run_aspen(path_to_postaspenfile: Path = None, 
-              dfile: Path = None,
-              is_minisonde: bool = False) -> None:
+
+def run_aspen(
+    path_to_postaspenfile: Path = None, dfile: Path = None, is_minisonde: bool = False
+) -> None:
     """Runs aspen and sets attribute with path to post-ASPEN file of the sonde
 
     If the A-file path is known for the sonde, i.e. if the attribute `path_to_afile` exists,
@@ -189,7 +196,7 @@ def run_aspen(path_to_postaspenfile: Path = None,
     l0dir = dfile.absolute().parent
     dname = dfile.name
     l1dir = Path(str(l0dir).replace("Level_0", "Level_1"))
-    
+
     l1name = dname.split(".")[0] + "QC.nc"
 
     if path_to_postaspenfile is None:
@@ -221,9 +228,7 @@ def run_aspen(path_to_postaspenfile: Path = None,
                 check=True,
             )
         else:
-            warnings.warn(
-                f"L0 file {dname} is empty. No processing done"
-            )
+            warnings.warn(f"L0 file {dname} is empty. No processing done")
     return path_to_postaspenfile
 
 
@@ -231,4 +236,3 @@ def sonde_hash(dfile):
     with open(dfile, "r") as f:
         header = f.readline()
         return hashlib.sha256(header.encode("ascii")).hexdigest()[-8:]
-        

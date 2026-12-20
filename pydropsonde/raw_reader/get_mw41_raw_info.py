@@ -1,15 +1,17 @@
-#%%
+# %%
 import pandas as pd
 import numpy as np
 import xarray as xr
-import datetime 
+import datetime
 import warnings
 import os
 import glob
 import tempfile
+import pyproj
 from pathlib import Path
 import pydropsonde.utilities.default_settings as default
 from pydropsonde.utilities.rawreader import read_xml, decompress
+
 
 def get_sounding_metadata(file, config):
     itemlist = read_xml(file, False)
@@ -29,6 +31,7 @@ def get_sounding_metadata(file, config):
                 )
                 sounding_meta_dict[var] = "RS41-SGP"
     return sounding_meta_dict
+
 
 def get_sounding_profile(file, config):
     """
@@ -67,6 +70,7 @@ def get_sounding_profile(file, config):
     pd_snd = pd_snd.replace(-32768, np.nan)
     return xr.Dataset.from_dataframe(pd_snd)
 
+
 def check_availability(decomp_files, file, return_name=False):
     """
     Check whether xml file exist in decompressed
@@ -99,39 +103,98 @@ def check_availability(decomp_files, file, return_name=False):
     else:
         return avail
 
-def add_units(ds, config):
-    units = config.get("radiosonde_units", default.radiosonde_units)
-    for key, value in units.items():
-        ds = ds.assign(
-            {key : (ds[key].dims, ds[key].values, {"units":value})}
-        )
-    return ds
 
 def get_time(radiotime, begin_time_dt, launch_time):
-    return begin_time_dt + datetime.timedelta(seconds=float(radiotime) - float(launch_time))
-
-def l1_mw_cleanup(ds, dropval):
-    assert len(np.unique(ds.SoundingIdPk)) == 1
-    sonde_id =ds.SoundingIdPk[0]
-    return (ds.swap_dims({"index":"time"})
-            .dropna(dim="time", subset=["Dropping"])
-            .assign(sonde_id=sonde_id +"_" + str(dropval))
-            .drop_vars(["index", "RadioRxTimePk", "SoundingIdPk"])
+    return begin_time_dt + datetime.timedelta(
+        seconds=float(radiotime) - float(launch_time)
     )
+
+
+def l1_mw_cleanup(ds, dropval, vaisala_serial_id, launch_lat, launch_lon, launch_time):
+    assert len(np.unique(ds.SoundingIdPk)) == 1
+    sonde_id = ds.SoundingIdPk[0].values
+    return (
+        ds.swap_dims({"index": "time"})
+        .dropna(dim="time", subset=["Dropping"])
+        .assign(
+            sonde_id=(
+                [],
+                sonde_id + "_" + str(dropval),
+                {
+                    "descripion": "unique sonde ID",
+                    "long_name": "sonde identifier",
+                    "cf_role": "profile_id",
+                },
+            ),
+            vaisala_serial_id=(
+                [],
+                vaisala_serial_id,
+                {"long_name": "Vaisala serial number of the sonde"},
+            ),
+            launch_lat=(
+                [],
+                launch_lat,
+                {
+                    "units": "degrees_north",
+                    "long_name": "station latitude at launch",
+                    "standard_name": "deployment_latitude",
+                },
+            ),
+            launch_lon=(
+                [],
+                launch_lon,
+                {
+                    "units": "degrees_east",
+                    "long_name": "station longitude at launch",
+                    "standard_name": "deployment_longitude",
+                },
+            ),
+            launch_time=(
+                [],
+                launch_time,
+                {"long_name": "radiosonde launch time", "time_zone": "UTC"},
+            ),
+            drop=(
+                [],
+                dropval,
+                {
+                    "long_name": "drop indicator",
+                    "description": "0 : up, 1 : down, 2: dropsonde",
+                },
+            ),
+        )
+        .drop_vars(["index", "RadioRxTimePk", "SoundingIdPk"])
+    )
+
+
+def get_launch_position(gps_filename, launch_time):
+    rows = [
+        (
+            float(it.attributes["RadioRxTimePk"].value),
+            float(it.attributes["Wgs84Latitude"].value),
+            float(it.attributes["Wgs84Longitude"].value),
+        )
+        for it in read_xml(gps_filename)
+    ]
+    t, lat, lon = np.array(rows).T
+    i = np.argmin(np.abs(t - float(launch_time)))
+    return lat[i], lon[i]
+
+
+def get_down_position(ds):
+
+    return ds.Latitude[0].values, ds.Longitude[0].values, ds.time[0].values
 
 
 def open_mw41(path, config):
     tmpdir_obj = tempfile.TemporaryDirectory()
     decompressed_files = np.array(decompress(path, Path(tmpdir_obj.name)))
     a1, sync_filename = check_availability(
-                    decompressed_files, "SynchronizedSoundingData.xml", True
-                )
-    a2, snd_filename = check_availability(
-                    decompressed_files, "Soundings.xml", True
-                )
-    a3, radio_filename = check_availability(
-                    decompressed_files, "Radiosondes.xml", True
-                )
+        decompressed_files, "SynchronizedSoundingData.xml", True
+    )
+    a2, snd_filename = check_availability(decompressed_files, "Soundings.xml", True)
+    a3, radio_filename = check_availability(decompressed_files, "Radiosondes.xml", True)
+    a4, gps_filename = check_availability(decompressed_files, "GpsResults.xml", True)
     if np.any([not a1, not a2, not a3]):
         warnings.warning(f"No sounding data found in {path}. Skipped")
         return None
@@ -140,31 +203,41 @@ def open_mw41(path, config):
         begin_time = item.attributes["BeginTime"].value
         launch_time = item.attributes["LaunchTime"].value
     begin_time_dt = datetime.datetime.strptime(begin_time, "%Y-%m-%dT%H:%M:%S.%f")
-
-    
-    dssound = get_sounding_profile(sync_filename, config)
-    sounding_meta_dict = get_sounding_metadata(
-                    radio_filename, config
-                )
-    sounding_meta_dict["source"] = str(path)
-    dssound = dssound.assign(
-        time = xr.apply_ufunc(
-            get_time,
-            dssound.RadioRxTimePk,
-            begin_time_dt,
-            launch_time,
-            vectorize=True
-        )
+    launch_lat, launch_lon = (
+        get_launch_position(gps_filename, launch_time) if a4 else (np.nan, np.nan)
     )
-    
-    return dssound.where(dssound["Dropping"]==0, drop=True).pipe(l1_mw_cleanup, 0), dssound.where(dssound["Dropping"]==1, drop=True).pipe(l1_mw_cleanup, 1)
+
+    dssound = get_sounding_profile(sync_filename, config)
+    sounding_meta_dict = get_sounding_metadata(radio_filename, config)
+    sounding_meta_dict["source"] = str(path)
+    pyproj.network.set_network_enabled(True)
+    t = pyproj.Transformer.from_crs("EPSG:4979", "EPSG:4326+5773", always_xy=True)
+    _, _, h_msl = t.transform(dssound.Longitude, dssound.Latitude, dssound.Altitude)
+    dssound = dssound.assign(
+        time=xr.apply_ufunc(
+            get_time, dssound.RadioRxTimePk, begin_time_dt, launch_time, vectorize=True
+        ),
+        corr_alt=(dssound.Altitude.dims, h_msl),
+    )
+
+    down = dssound.where(dssound["Dropping"] == 1, drop=True)
+    lat, lon, launch_time = get_down_position(down)
+    return dssound.where(dssound["Dropping"] == 0, drop=True).pipe(
+        l1_mw_cleanup,
+        0,
+        sounding_meta_dict["SerialNbr"],
+        launch_lat,
+        launch_lon,
+        begin_time_dt,
+    ), down.pipe(
+        l1_mw_cleanup, 1, sounding_meta_dict["SerialNbr"], lat, lon, launch_time
+    )
 
 
 def get_mwx_files_from_path(l0paths):
     files = []
     for l0path in l0paths:
-        files.extend([
-                Path(fname)
-                for fname in glob.glob(os.path.join(l0path, "*.mwx"))
-                  ])
+        files.extend(
+            [Path(fname) for fname in glob.glob(os.path.join(l0path, "*.mwx"))]
+        )
     return files
