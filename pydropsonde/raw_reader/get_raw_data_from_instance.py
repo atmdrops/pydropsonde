@@ -10,6 +10,8 @@ import warnings
 import pydropsonde.utilities.default_settings as default
 import pydropsonde.raw_reader.get_dropsonde_raw_info as dropinfo
 import pydropsonde.raw_reader.get_mw41_raw_info as mwxinfo
+import pydropsonde.utilities.writers as writers
+
 
 def get_instance_ids(platform, config):
     instance_path = config["paths"]["base"] / Path(
@@ -98,7 +100,21 @@ def get_mw41_l1(config):
     mwxfiles= mwxinfo.get_mwx_files_from_path(l0paths)
     l1data = []
     for mwxfile in mwxfiles:
-        dsup, dsdown = mwxinfo.open_mw41(mwxfile, config)
-        l1data.append(dsup.pipe(l1_cleanup, "radiosonde_vars", config, default.radiosonde_vars))
-        l1data.append(dsdown.pipe(l1_cleanup, "radiosonde_vars", config, default.radiosonde_vars))
+        filename = mwxfile.stem
+        dir = Path(config["paths"].get("path_to_l1_files", default.path_to_l1_files))
+        if (dir / (filename + "_0.zarr")).exists():
+            l1data.append(xr.open_dataset(dir / (filename + "_0.zarr")))
+            l1data.append(xr.open_dataset(dir / (filename + "_1.zarr")))
+        else:
+            dsup, dsdown = mwxinfo.open_mw41(mwxfile, config)
+            dsup = dsup.pipe(
+                l1_cleanup, "radiosonde_vars", config, default.radiosonde_vars
+            )
+            dsdown = dsdown.pipe(
+                l1_cleanup, "radiosonde_vars", config, default.radiosonde_vars
+            )
+            l1data.append(dsup)
+            l1data.append(dsdown)
+            dsup.to_zarr(dir / (filename + "_0.zarr"))
+            dsdown.to_zarr(dir / (filename + "_1.zarr"))
     return l1data
