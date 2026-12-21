@@ -183,7 +183,8 @@ def get_launch_position(gps_filename, launch_time):
 
 
 def get_down_position(ds):
-
+    if ds.sizes["index"] == 0:
+        return None
     return ds.Latitude[0].values, ds.Longitude[0].values, ds.time[0].values
 
 
@@ -221,17 +222,22 @@ def open_mw41(path, config):
         corr_alt=(dssound.Altitude.dims, h_msl),
     )
 
-    down = dssound.where(dssound["Dropping"] == 1, drop=True)
-    lat, lon, launch_time = get_down_position(down)
-    return dssound.where(dssound["Dropping"] == 0, drop=True).pipe(
+    up = dssound.where(dssound["Dropping"] == 0, drop=True).pipe(
         l1_mw_cleanup,
         0,
         sounding_meta_dict["SerialNbr"],
         launch_lat,
         launch_lon,
         begin_time_dt,
-    ), down.pipe(
-        l1_mw_cleanup, 1, sounding_meta_dict["SerialNbr"], lat, lon, launch_time
+    )
+    down = dssound.where(dssound["Dropping"] == 1, drop=True)
+    down_pos = get_down_position(down)
+    if down_pos is None:
+        warnings.warn(f"No descent data in {path}; only ascent returned.")
+        return up, None
+    lat, lon, down_launch_time = down_pos
+    return up, down.pipe(
+        l1_mw_cleanup, 1, sounding_meta_dict["SerialNbr"], lat, lon, down_launch_time
     )
 
 

@@ -155,17 +155,24 @@ def get_mw41_l1(config):
         dir = Path(config["paths"].get("path_to_l1_files", default.path_to_l1_files))
         if (dir / (filename + "_0.zarr")).exists():
             l1data.append(xr.open_dataset(dir / (filename + "_0.zarr")))
-            l1data.append(xr.open_dataset(dir / (filename + "_1.zarr")))
+            try:
+                l1data.append(xr.open_dataset(dir / (filename + "_1.zarr")))
+            except FileNotFoundError:
+                warnings.warn(
+                    f"{dir / (filename + '_1.zarr')} does not exist, probably no descending profile"
+                )
         else:
             dsup, dsdown = mwxinfo.open_mw41(mwxfile, config)
             dsup = dsup.pipe(
                 l1_cleanup, "radiosonde_vars", config, default.radiosonde_vars
             )
-            dsdown = dsdown.pipe(
-                l1_cleanup, "radiosonde_vars", config, default.radiosonde_vars
-            )
+
             l1data.append(dsup)
-            l1data.append(dsdown)
+            if dsdown is not None:
+                dsdown = dsdown.pipe(
+                    l1_cleanup, "radiosonde_vars", config, default.radiosonde_vars
+                )
+                l1data.append(dsdown)
+                dsdown.to_zarr(dir / (filename + "_1.zarr"))
             dsup.to_zarr(dir / (filename + "_0.zarr"))
-            dsdown.to_zarr(dir / (filename + "_1.zarr"))
     return l1data
