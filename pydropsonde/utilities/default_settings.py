@@ -217,8 +217,18 @@ sparsity = dict(
     sparsity_threshold=0.2,
 )
 extent = dict(
-    minimum=8000,
+    extent_min=8000,
 )
+
+near_surface = dict(count_threshold=50, alt_bounds=[0, 1000])
+
+sfc_physics = dict(
+    min_vals={"rh": 0.3, "p": 100500, "ta": 293.15},
+    max_vals={"rh": 1.2, "p": 103000, "ta": 310},
+)
+
+gps_valid = dict(std_factor=3)
+alt_near_gpsalt = dict(diff_threshold=150)
 
 interpolation = dict(
     interpolation_type="linear",
