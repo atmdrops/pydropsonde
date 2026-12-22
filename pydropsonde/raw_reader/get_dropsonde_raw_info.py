@@ -104,7 +104,7 @@ def get_spatial_coordinates_at_launch_from_afile(a_file: str | None) -> List[flo
     """
 
     if check_launch_detect_in_afile(a_file):
-        with open(a_file, "r") as f:
+        with open(a_file, "r", errors="ignore") as f:
             module_logger.debug(f"Opened File: {a_file=}")
             lines = f.readlines()
 
