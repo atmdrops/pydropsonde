@@ -68,7 +68,7 @@ def get_dropsonde_l1(config):
     l1data = []
     for afile, dfile in adfiles:
         postaspenfile = dropinfo.run_aspen(
-            dfile=dfile, is_minisonde=(dropinfo.get_sonde_rev_from_afile == "N1")
+            dfile=dfile, is_minisonde=(dropinfo.get_sonde_rev_from_afile(afile) == "N1")
         )
         try:
             ds = xr.open_dataset(postaspenfile)
