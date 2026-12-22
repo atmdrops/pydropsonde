@@ -148,7 +148,12 @@ def get_mw41_l1(config):
     l1data = []
     for mwxfile in mwxfiles:
         filename = mwxfile.stem
-        dir = Path(config["paths"].get("path_to_l1_files", default.path_to_l1_files))
+        dir = Path(
+            config["paths"].get(
+                "path_to_l1_files",
+                str(mwxfile.parent).replace("Level_0", "Level_1"),
+            )
+        )
         if (dir / (filename + "_0.zarr")).exists() & (
             not config.get("overwrite", default.overwrite)
         ):

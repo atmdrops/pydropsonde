@@ -8,28 +8,23 @@ from zarr.errors import ContainsGroupError
 # encode and write files
 def get_chunks(ds, var, object_dims=("sonde", "circle"), alt_dim="alt"):
     """
-    Get standard chunks for one object_dim (like sonde_id or circle) and one height dimension
+    Get standard chunks for object_dims (like sonde_id or circle) and one height dimension
+
+    Variables with an object and the height dimension get chunks of at most 750.
+    All other dimensions are written in one chunk.
     """
-    chunks = {}
-    if all(object_dim not in ds[var].dims for object_dim in object_dims):
-        chunks = {
-            alt_dim: ds[alt_dim].size,
-        }
-
-    elif alt_dim not in ds[var].dims:
-        chunks = {object_dim: ds[object_dim].size for object_dim in object_dims}
-
-    else:
-        chunks = {
-            object_dim: min(750, ds[object_dim].size) for object_dim in object_dims
-        }
+    dims = ds[var].dims
+    chunks = {dim: ds.sizes[dim] for dim in dims}
+    if alt_dim in dims and any(object_dim in dims for object_dim in object_dims):
         chunks.update(
             {
-                alt_dim: min(750, ds[alt_dim].size),
+                dim: min(750, chunks[dim])
+                for dim in dims
+                if dim in (*object_dims, alt_dim)
             }
         )
 
-    return tuple((chunks[d] for d in ds[var].dims))
+    return tuple(chunks[dim] for dim in dims)
 
 
 def get_time_encoding(ds_time):
@@ -67,7 +62,7 @@ def get_zarr_encoding(ds, var, **kwargs):
     numcodecs.blosc.set_nthreads(1)  # IMPORTANT FOR DETERMINISTIC CIDs
     codec = numcodecs.Blosc("zstd")
     enc = {
-        "compressor": codec,
+        "compressors": codec,
         "chunks": get_chunks(ds, var, **kwargs),
     }
     enc.update(get_target_dtype(ds, var))
@@ -79,7 +74,7 @@ def get_nc_encoding(ds, var, **kwargs):
     get netcdf encoding for dataset
     default compression is zlib for compatibility
     """
-    if isinstance(ds[var].values.flat[0], str):
+    if isinstance(ds[var].values.flat[0], (str, bytes)):
         return {}
     else:
         enc = {
@@ -113,11 +108,23 @@ def get_encoding(ds, filetype, exclude_vars=None, **kwargs):
     return enc_var
 
 
+def clean_nc_attrs(attrs):
+    """
+    netcdf cannot store True, False or None as attributes: write 1, 0 or leave it out
+    """
+    return {
+        key: int(val) if isinstance(val, (bool, np.bool_)) else val
+        for key, val in attrs.items()
+        if val is not None
+    }
+
+
 def to_file(ds, path, filetype, overwrite=True, **kwargs):
     """
     write dataset to file depending on filetype.
     """
     if filetype == "nc":
+        ds = ds.drop_attrs(deep=False).assign_attrs(clean_nc_attrs(ds.attrs))
         ds.to_netcdf(path, **kwargs)
     elif filetype == "zarr":
         try:
