@@ -48,3 +48,17 @@ def update_history(ds, new_item):
     )
 
     return ds
+
+
+def separate_qc_vars(ds):
+    qc_list = [
+        "gps_valid_stduv",
+        "alt_near_gpsalt",
+        "near_surface",
+        "profile_extent",
+        "profile_sparsity",
+        "sfc_physics",
+    ]
+    qc_vars = [var for var in ds.variables if any(sub in var for sub in qc_list)]
+    value_vars = [var for var in ds.variables if var not in qc_vars]
+    return ds[value_vars], ds[qc_vars]
