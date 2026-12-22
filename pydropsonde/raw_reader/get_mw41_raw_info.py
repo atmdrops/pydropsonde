@@ -217,6 +217,14 @@ def open_mw41(path, config):
     pyproj.network.set_network_enabled(True)
     t = pyproj.Transformer.from_crs("EPSG:4979", "EPSG:4326+5773", always_xy=True)
     _, _, h_msl = t.transform(dssound.Longitude, dssound.Latitude, dssound.Altitude)
+    has_gps = dssound.Altitude.notnull().values
+    if has_gps.any() and not np.isfinite(h_msl[has_gps]).any():
+        raise RuntimeError(
+            f"Could not calculate gpsalt for {path}: PROJ cannot load the geoid grid. "
+            "Check the internet connection to cdn.proj.org"
+        )
+    h_msl = np.where(np.isfinite(h_msl), h_msl, np.nan)
+
     dssound = dssound.assign(
         time=xr.apply_ufunc(
             get_time, dssound.RadioRxTimePk, begin_time_dt, launch_time, vectorize=True
