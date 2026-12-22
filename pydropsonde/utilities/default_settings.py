@@ -199,6 +199,7 @@ radiosonde_vars = {
     "Dropping": {},
 }
 
+
 radiosonde_meta = ["Frequency", "SerialNbr", "SondeTypeName"]
 
 radiosonde_types = {
@@ -210,6 +211,13 @@ radiosonde_types = {
 }
 overwrite = True
 qc_variables = ["u", "v", "ta", "p", "rh"]
+
+floater = dict(
+    gpsalt_threshold=25,  # m, only look below this GPS altitude
+    consecutive_time_steps=3,
+    gpsalt_diff_threshold=1,  # m between time steps
+    p_diff_threshold=100,  # Pa between time steps
+)
 
 sparsity = dict(
     variable_dict={"u": 4, "v": 4, "rh": 2, "ta": 2, "p": 2},
