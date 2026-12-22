@@ -70,12 +70,12 @@ def get_launch_time_from_afile(a_file: str | None) -> np.datetime64:
         Launch time
     """
     if a_file is None or not os.path.getsize(a_file) > 0:
-        return np.datetime64("NaT")
+        return np.datetime64("NaT", "us")
 
     search_phrase = "Launch Time (y,m,d,h,m,s):"
     line = find_string_in_file(a_file, search_phrase)
     if not line:
-        return np.datetime64("NaT")
+        return np.datetime64("NaT", "us")
     ltime = line[0].lstrip().rstrip()
     format = "%Y-%m-%d, %H:%M:%S"
 
