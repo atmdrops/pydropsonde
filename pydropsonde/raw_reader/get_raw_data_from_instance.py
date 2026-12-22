@@ -165,7 +165,10 @@ def get_mw41_l1(config):
                     f"{dir / (filename + '_1.zarr')} does not exist, probably no descending profile"
                 )
         else:
-            dsup, dsdown = mwxinfo.open_mw41(mwxfile, config)
+            profiles = mwxinfo.open_mw41(mwxfile, config)
+            if profiles is None:
+                continue
+            dsup, dsdown = profiles
             dsup = dsup.pipe(
                 l1_cleanup, "radiosonde_vars", config, default.radiosonde_vars
             )
