@@ -63,6 +63,8 @@ def get_sounding_profile(file, config):
                     warnings.warn(f"Key {var} not found.")
             sounding_dict[i] = level_dict
     pd_snd = pd.DataFrame.from_dict(sounding_dict, orient="index")
+    if "WindInterpolated" in pd_snd:
+        pd_snd = pd_snd.assign(WindInterpolated=pd_snd["WindInterpolated"] == "True")
     types = {c: float for c in pd_snd.columns}
     types.update(config.get("radiosonde_types", default.radiosonde_types))
     pd_snd = pd_snd.astype(types)
