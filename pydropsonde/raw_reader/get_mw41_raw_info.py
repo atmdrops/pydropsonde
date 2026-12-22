@@ -220,7 +220,7 @@ def open_mw41(path, config):
             get_time, dssound.RadioRxTimePk, begin_time_dt, launch_time, vectorize=True
         ),
         corr_alt=(dssound.Altitude.dims, h_msl),
-    )
+    ).drop_vars("Altitude")
 
     up = dssound.where(dssound["Dropping"] == 0, drop=True).pipe(
         l1_mw_cleanup,

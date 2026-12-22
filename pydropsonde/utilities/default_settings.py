@@ -182,10 +182,10 @@ radiosonde_vars = {
             "axis": "X",
         },
     },
-    "Altitude": {},
-    "North": {"rename_to": "north"},
-    "East": {"rename_to": "east"},
-    "Up": {"rename_to": "up"},
+    "Altitude": {"rename_to": "distance_alt"},
+    "North": {"rename_to": "distance_north"},
+    "East": {"rename_to": "distance_east"},
+    "Up": {"rename_to": "distance_up"},
     "corr_alt": {
         "rename_to": "gpsalt",
         "attributes": {
@@ -230,9 +230,11 @@ sfc_physics = dict(
 gps_valid = dict(std_factor=3)
 alt_near_gpsalt = dict(diff_threshold=150)
 
+altitude_source = {"gps_checks": ["gps_valid"], "preferred_alt": "gpsalt"}
+
 interpolation = dict(
     interpolation_type="linear",
-    altdim="gpsalt",
+    altdim="altitude",
     time_dimension="time",
     interp_start=-5,
     interp_stop=25600,
