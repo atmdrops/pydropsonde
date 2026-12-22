@@ -208,7 +208,7 @@ radiosonde_types = {
     "WindInterpolated": bool,
     "Dropping": int,
 }
-
+overwrite = True
 qc_variables = ["u", "v", "ta", "p", "rh"]
 
 sparsity = dict(

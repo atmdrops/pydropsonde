@@ -153,7 +153,9 @@ def get_mw41_l1(config):
     for mwxfile in mwxfiles:
         filename = mwxfile.stem
         dir = Path(config["paths"].get("path_to_l1_files", default.path_to_l1_files))
-        if (dir / (filename + "_0.zarr")).exists():
+        if (dir / (filename + "_0.zarr")).exists() & (
+            not config.get("overwrite", default.overwrite)
+        ):
             l1data.append(xr.open_dataset(dir / (filename + "_0.zarr")))
             try:
                 l1data.append(xr.open_dataset(dir / (filename + "_1.zarr")))
@@ -173,6 +175,19 @@ def get_mw41_l1(config):
                     l1_cleanup, "radiosonde_vars", config, default.radiosonde_vars
                 )
                 l1data.append(dsdown)
-                dsdown.to_zarr(dir / (filename + "_1.zarr"))
-            dsup.to_zarr(dir / (filename + "_0.zarr"))
+                writers.write_ds(
+                    dsdown,
+                    dir=dir,
+                    filename=filename + "_1.zarr",
+                    object_dims=(),
+                    alt_dim="time",
+                )
+
+            writers.write_ds(
+                dsup,
+                dir=dir,
+                filename=filename + "_0.zarr",
+                object_dims=(),
+                alt_dim="time",
+            )
     return l1data
