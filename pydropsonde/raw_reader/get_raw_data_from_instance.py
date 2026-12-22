@@ -139,7 +139,7 @@ def get_dropsonde_l1(config):
             l1data.append(
                 ds.pipe(l1_cleanup, "dropsonde_vars", config, default.dropsonde_vars)
             )
-        return l1data
+    return l1data
 
 
 def get_mw41_l1(config):
