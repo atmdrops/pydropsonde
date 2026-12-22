@@ -155,7 +155,7 @@ def l1_mw_cleanup(ds, dropval, vaisala_serial_id, launch_lat, launch_lon, launch
                 launch_time,
                 {"long_name": "radiosonde launch time", "time_zone": "UTC"},
             ),
-            drop=(
+            descent_flag=(
                 [],
                 dropval,
                 {

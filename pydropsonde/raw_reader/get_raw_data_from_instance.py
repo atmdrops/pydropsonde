@@ -131,7 +131,7 @@ def get_dropsonde_l1(config):
                         "cf_role": "profile_id",
                     },
                 ),
-                drop=(
+                descent_flag=(
                     [],
                     2,
                     {
