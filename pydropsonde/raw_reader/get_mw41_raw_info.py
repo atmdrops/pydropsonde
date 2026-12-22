@@ -200,7 +200,7 @@ def open_mw41(path, config):
     a3, radio_filename = check_availability(decompressed_files, "Radiosondes.xml", True)
     a4, gps_filename = check_availability(decompressed_files, "GpsResults.xml", True)
     if np.any([not a1, not a2, not a3]):
-        warnings.warning(f"No sounding data found in {path}. Skipped")
+        warnings.warn(f"No sounding data found in {path}. Skipped")
         return None
     itemlist = read_xml(snd_filename)
     for item in itemlist:

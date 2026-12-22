@@ -1,11 +1,7 @@
 # %%
-from logging import warning
-from webbrowser import get
 
 import xarray as xr
-import numpy as np
 from pathlib import Path
-import yaml
 import warnings
 import pydropsonde.utilities.default_settings as default
 import pydropsonde.raw_reader.get_dropsonde_raw_info as dropinfo
@@ -77,7 +73,7 @@ def get_dropsonde_l1(config):
         try:
             ds = xr.open_dataset(postaspenfile)
         except ValueError:
-            warning.warn(f"No valid L1 file: {postaspenfile}")
+            warnings.warn(f"No valid L1 file: {postaspenfile}")
         except OSError:
             warnings.warn(
                 f"Empty l1 file. This might be fixed using the ASPEN software manually for {dfile}"
